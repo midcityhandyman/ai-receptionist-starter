@@ -240,7 +240,7 @@ def _option(text: str) -> Optional[int]:
 
 
 def _spoken_hour(text: str) -> Optional[int]:
-    match = re.search(r"\b(\d{1,2})(?::00)?\s*(a\.?m\.?|p\.?m\.?|o'?clock)", text.lower())
+    match = re.search(r"\b(\d{1,2})(?::[0-5]\d)?\s*(a\.?m\.?|p\.?m\.?|o'?clock)", text.lower())
     meridiem = match.group(2) if match else ""
     if not match:
         match = re.search(r"\bat (\d{1,2})\b", text.lower())
