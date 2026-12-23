@@ -90,7 +90,7 @@ def _run(call: dict, run_tool: RunTool) -> dict:
     entry = {"toolCallId": call["id"]}
     function = call.get("function")
     name = function.get("name") if isinstance(function, dict) else None
-    if name not in FUNCTIONS:
+    if not isinstance(name, str) or name not in FUNCTIONS:
         entry["error"] = _one_line(f"unknown_function: {name!r}")
         return entry
     arguments = function.get("arguments", {})

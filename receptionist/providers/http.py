@@ -8,8 +8,9 @@ and keep the VoiceProvider contract. Requires VOICE_API_KEY.
 
 from __future__ import annotations
 
+import http.client
 import json
-import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Callable, Optional
 
@@ -32,9 +33,9 @@ def _urllib_transport(method: str, url: str, headers: dict, body: dict) -> dict:
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
             raw = response.read().decode("utf-8")
-    except (urllib.error.URLError, TimeoutError) as exc:
+        return json.loads(raw) if raw else {}
+    except (OSError, http.client.HTTPException, ValueError) as exc:
         raise ProviderError(f"voice platform request failed: {exc}") from exc
-    return json.loads(raw) if raw else {}
 
 
 class HttpVoiceProvider(VoiceProvider):
@@ -59,12 +60,15 @@ class HttpVoiceProvider(VoiceProvider):
     def parse_event(self, payload: dict) -> CallEvent:
         if not isinstance(payload, dict):
             raise ProviderError("payload must be a JSON object")
-        kind = _TYPES.get(payload.get("event"))
+        event = payload.get("event")
+        kind = _TYPES.get(event) if isinstance(event, str) else None
         session = payload.get("session")
         if kind is None:
             raise ProviderError(f"unknown event: {payload.get('event')!r}")
         if not isinstance(session, dict) or not session.get("id"):
             raise ProviderError("session.id is required")
+        if str(session["id"]) in (".", ".."):
+            raise ProviderError("session.id is invalid")
         return CallEvent(
             type=kind,
             call_id=str(session["id"]),
@@ -77,7 +81,7 @@ class HttpVoiceProvider(VoiceProvider):
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
         }
-        url = f"{self._base_url}/sessions/{call_id}/{verb}"
+        url = f"{self._base_url}/sessions/{urllib.parse.quote(call_id, safe='')}/{verb}"
         return self._transport("POST", url, headers, body)
 
     def say(self, call_id: str, text: str) -> None:

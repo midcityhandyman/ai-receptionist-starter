@@ -103,7 +103,7 @@ class ToolService:
 
     @staticmethod
     def _require_job(job_type: object) -> str:
-        if job_type not in JOB_TYPES:
+        if not isinstance(job_type, str) or job_type not in JOB_TYPES:
             raise ToolError(
                 "invalid_job_type", "job_type must be one of: " + ", ".join(JOB_TYPES)
             )
@@ -123,6 +123,8 @@ class ToolService:
         zip_code = self._require_zip(zip_code)
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 10:
             raise ToolError("invalid_limit", "limit must be an integer from 1 to 10")
+        if after is not None and not isinstance(after, str):
+            raise ToolError("invalid_after", "after must be a slot id string")
         if not self.in_service_area(zip_code):
             return {"in_service_area": False, "slots": []}
         with self._lock:
@@ -154,6 +156,8 @@ class ToolService:
             raise ToolError("invalid_phone", "phone must have ten digits")
         if not self.in_service_area(zip_code):
             raise ToolError("out_of_area", "zip is outside the service area", 422)
+        if idempotency_key and not isinstance(idempotency_key, (str, int, float)):
+            raise ToolError("invalid_idempotency_key", "idempotency_key must be a string")
 
         with self._lock:
             if idempotency_key and idempotency_key in self._idempotency:
@@ -192,7 +196,7 @@ class ToolService:
         call_id: Optional[str] = None,
     ) -> dict:
         """Save a lead for the team to follow up on."""
-        if reason not in LEAD_REASONS:
+        if not isinstance(reason, str) or reason not in LEAD_REASONS:
             raise ToolError("invalid_reason", "reason must be one of: " + ", ".join(sorted(LEAD_REASONS)))
         if job_type is not None:
             self._require_job(job_type)
@@ -202,7 +206,7 @@ class ToolService:
             raise ToolError("invalid_urgency", "urgency must be normal or urgent")
         normalized = None
         if phone:
-            normalized = nlu.normalize_phone(phone)
+            normalized = nlu.normalize_phone(phone if isinstance(phone, str) else "")
             if not normalized:
                 raise ToolError("invalid_phone", "phone must have ten digits")
         with self._lock:

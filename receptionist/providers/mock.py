@@ -24,7 +24,8 @@ class MockVoiceProvider(VoiceProvider):
     def parse_event(self, payload: dict) -> CallEvent:
         if not isinstance(payload, dict):
             raise ProviderError("payload must be a JSON object")
-        kind = _TYPES.get(payload.get("type"))
+        event = payload.get("type")
+        kind = _TYPES.get(event) if isinstance(event, str) else None
         call_id = payload.get("call_id")
         if kind is None:
             raise ProviderError(f"unknown event type: {payload.get('type')!r}")
