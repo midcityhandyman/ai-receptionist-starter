@@ -273,15 +273,11 @@ def match_slot(window: TimeWindow, slots: Sequence[dict]) -> Optional[int]:
     """Index of the offered slot a TimeWindow points at.
 
     Returns NONE_OF_THESE when the caller rejects all of them and None
-    when the answer does not single one out.
+    when the answer does not single one out. An ordinal said together
+    with a day, part of day or hour never picks a slot outside them.
     """
     if not slots:
         return None
-    if window.option is not None:
-        index = len(slots) - 1 if window.option == LAST_OPTION else window.option - 1
-        if 0 <= index < len(slots):
-            return index
-
     candidates = list(range(len(slots)))
     starts = [datetime.fromisoformat(s["start"]) for s in slots]
     filtered = False
@@ -297,6 +293,17 @@ def match_slot(window: TimeWindow, slots: Sequence[dict]) -> Optional[int]:
     if window.hour is not None:
         candidates = [i for i in candidates if starts[i].hour == window.hour]
         filtered = True
+
+    if window.option is not None:
+        index = len(slots) - 1 if window.option == LAST_OPTION else window.option - 1
+        if index in candidates:
+            # The position in the list as read out fits everything else said.
+            return index
+        if filtered and candidates:
+            # "The first one on Wednesday": count among the matching slots.
+            if window.option == LAST_OPTION:
+                return candidates[-1]
+            return candidates[index] if 0 <= index < len(candidates) else None
 
     if filtered and candidates:
         return candidates[0]
